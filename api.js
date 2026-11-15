@@ -110,5 +110,8 @@ export function likePost({ postId, token }) {
       throw new Error("Сервер сломался, попробуйте позже");
     }
     return response.json();
+  })
+  .then((data) => {
+    return data.post; 
   });
 }

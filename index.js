@@ -186,9 +186,13 @@ const renderApp = () => {
         }
 
         likePost({ postId, token: getToken() })
-          .then(() => {
-            // после ответа сервера перезагружаем посты
-            goToPage(POSTS_PAGE);
+          .then((updatedPost) => {
+            // обновляем только этот пост в массиве
+            posts = posts.map((post) =>
+              post.id === postId ? updatedPost : post
+            );
+            // перерисовываем ленту БЕЗ goToPage
+            renderApp();
           })
           .catch((error) => {
             console.error(error);
