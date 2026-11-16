@@ -19,6 +19,14 @@ export function formatDistanceToNow(dateMs) {
   return `${d} ${d === 1 ? "день" : d < 5 ? "дня" : "дней"} назад`;
 }
 
+// Серая заглушка на случай, если картинка не загрузилась.
+// Вынесена в константу, чтобы не дублировать её в разметке.
+const IMAGE_FALLBACK =
+  "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 800 600%22%3E%3Crect fill=%22%23e0e0e0%22 width=%22800%22 height=%22600%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 text-anchor=%22middle%22 fill=%22%23555%22 font-family=%22Arial%22 font-size=%2224%22%3EНе удалось загрузить изображение%3C/text%3E%3C/svg%3E";
+
+const AVATAR_FALLBACK =
+  "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect fill=%22%23e0e0e0%22 width=%22100%22 height=%22100%22/%3E%3C/svg%3E";
+
 export function renderPostsPageComponent({ appEl, posts, user, goToPage, onLikeClick }) {
   const postsHtml = posts
     .map((post) => {
@@ -30,16 +38,20 @@ export function renderPostsPageComponent({ appEl, posts, user, goToPage, onLikeC
         ? "./assets/images/like-active.svg"
         : "./assets/images/like-not-active.svg";
 
+      // Аватар автора: если imageUrl пустой или битый — рисуем заглушку
+      const avatarSrc = post.user.imageUrl || AVATAR_FALLBACK;
+      const postImageSrc = post.imageUrl || IMAGE_FALLBACK;
+
       return `
         <li class="post" data-post-id="${post.id}">
           <div class="post-header" data-user-id="${post.user.id}">
-            <img src="${post.user.imageUrl}" class="post-header__user-image"
-                 onerror="this.onerror=null; this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect fill=%22%23e0e0e0%22 width=%22100%22 height=%22100%22/%3E%3C/svg%3E';">
+            <img src="${avatarSrc}" class="post-header__user-image"
+                 onerror="this.onerror=null; this.src='${AVATAR_FALLBACK}';">
             <p class="post-header__user-name">${post.user.name}</p>
           </div>
           <div class="post-image-container">
-            <img class="post-image" src="${post.imageUrl}"
-                 onerror="this.onerror=null; this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 800 600%22%3E%3Crect fill=%22%23e0e0e0%22 width=%22800%22 height=%22600%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 text-anchor=%22middle%22 fill=%22%23555%22 font-family=%22Arial%22 font-size=%2224%22>Не удалось загрузить изображение%3C/text%3E%3C/svg%3E';">
+            <img class="post-image" src="${postImageSrc}"
+                 onerror="this.onerror=null; this.src='${IMAGE_FALLBACK}';">
           </div>
           <div class="post-likes">
             <button data-post-id="${post.id}" class="like-button">

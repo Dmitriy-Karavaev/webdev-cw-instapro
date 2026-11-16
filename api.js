@@ -55,6 +55,7 @@ export function loginUser({ login, password }) {
 }
 
 // Загружает картинку в облако, возвращает url загруженной картинки
+
 export function uploadImage({ file }) {
   const data = new FormData();
   data.append("file", file);
@@ -115,3 +116,21 @@ export function likePost({ postId, token }) {
     return data.post; 
   });
 }
+
+export function getUserPosts({ userId, token }) {
+  return fetch(`${postsHost}/user/${userId}`, {
+    method: "GET",
+    headers: {
+      Authorization: token ?? "",
+    },
+  })
+    .then((response) => {
+      if (response.status === 401) {
+        throw new Error("Нет авторизации");
+      }
+      return response.json();
+    })
+    .then((data) => {
+      return data.posts;
+    });
+} 

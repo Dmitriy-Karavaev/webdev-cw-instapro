@@ -1,4 +1,10 @@
-import { getPosts, uploadImage, addPost, likePost } from "./api.js";
+import {
+  getPosts,
+  getUserPosts,
+  uploadImage,
+  addPost,
+  likePost,
+} from "./api.js";
 import { renderAddPostPageComponent } from "./components/add-post-page-component.js";
 import { renderAuthPageComponent } from "./components/auth-page-component.js";
 import {
@@ -9,12 +15,24 @@ import {
   USER_POSTS_PAGE,
 } from "./routes.js";
 import { renderPostsPageComponent } from "./components/posts-page-component.js";
+import { renderUserPostsPageComponent } from "./components/user-posts-page-component.js";
 import { renderLoadingPageComponent } from "./components/loading-page-component.js";
 import {
   getUserFromLocalStorage,
   removeUserFromLocalStorage,
   saveUserToLocalStorage,
 } from "./helpers.js";
+
+document.addEventListener(
+  "error",
+  (e) => {
+    if (e.target.tagName === "IMG") {
+      console.log("Битая картинка:", e.target.src);
+      console.log("Элемент:", e.target.outerHTML);
+    }
+  },
+  true
+);
 
 // ===== РЕЗЕРВНЫЕ ДАННЫЕ: включаются, если API недоступен =====
 const mockPosts = [
@@ -60,6 +78,52 @@ const getToken = () => {
   return token;
 };
 
+// Локальное переключение лайка, когда API недоступен
+const toggleLikeLocally = (postId) => {
+  posts = posts.map((post) => {
+    if (String(post.id) !== String(postId)) return post;
+
+    const likes = post.likes || [];
+    const alreadyLiked = likes.some((like) => like.id === user.id);
+
+    return {
+      ...post,
+      isLiked: !alreadyLiked,
+      likes: alreadyLiked
+        ? likes.filter((like) => like.id !== user.id)
+        : [
+            ...likes,
+            {
+              id: user.id,
+              name: user.name,
+              imageUrl: user.imageUrl,
+            },
+          ],
+    };
+  });
+};
+
+// Единый обработчик лайка — работает и в ленте, и на странице пользователя
+const handleLikeClick = ({ postId }) => {
+  if (!user) {
+    alert("Чтобы лайкать, нужно войти");
+    return;
+  }
+
+  likePost({ postId, token: getToken() })
+    .then((updatedPost) => {
+      posts = posts.map((post) =>
+        post.id === postId ? updatedPost : post
+      );
+      renderApp();
+    })
+    .catch((error) => {
+      console.warn("API недоступен, лайк обрабатываю локально:", error.message);
+      toggleLikeLocally(postId);
+      renderApp();
+    });
+};
+
 export const logout = () => {
   user = null;
   removeUserFromLocalStorage();
@@ -99,11 +163,30 @@ export const goToPage = (newPage, data) => {
     }
 
     if (newPage === USER_POSTS_PAGE) {
-      // @@TODO: реализую получение постов юзера из API
       console.log("Открываю страницу пользователя: ", data.userId);
-      page = USER_POSTS_PAGE;
-      posts = [];
-      return renderApp();
+      page = LOADING_PAGE;
+      renderApp();
+
+      const finish = (userPosts) => {
+        page = USER_POSTS_PAGE;
+        posts = userPosts;
+        renderApp();
+      };
+
+      return getUserPosts({ userId: data.userId, token: getToken() })
+        .then(finish)
+        .catch((error) => {
+          console.warn(
+            "API недоступен, показываю посты из загруженной ленты:",
+            error.message
+          );
+          // Офлайн-фолбэк: фильтруем уже загруженные посты и моки по автору
+          finish(
+            [...posts, ...mockPosts].filter(
+              (post) => String(post.user.id) === String(data.userId)
+            )
+          );
+        });
     }
 
     page = newPage;
@@ -179,33 +262,18 @@ const renderApp = () => {
       posts,
       user,
       goToPage,
-      onLikeClick({ postId }) {
-        if (!user) {
-          alert("Чтобы лайкать, нужно войти");
-          return;
-        }
-
-        likePost({ postId, token: getToken() })
-          .then((updatedPost) => {
-            // обновляем только этот пост в массиве
-            posts = posts.map((post) =>
-              post.id === postId ? updatedPost : post
-            );
-            // перерисовываем ленту БЕЗ goToPage
-            renderApp();
-          })
-          .catch((error) => {
-            console.error(error);
-            alert(error.message);
-          });
-      },
+      onLikeClick: handleLikeClick,
     });
   }
 
   if (page === USER_POSTS_PAGE) {
-    // @TODO: реализовать страницу с фотографиями отдельного пользвателя
-    appEl.innerHTML = "Здесь будет страница фотографий пользователя";
-    return;
+    return renderUserPostsPageComponent({
+      appEl,
+      posts,
+      user,
+      goToPage,
+      onLikeClick: handleLikeClick,
+    });
   }
 };
 
